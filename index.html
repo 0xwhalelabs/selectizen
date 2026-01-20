@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Selectizen - 취향을 선택하다</title>
+    <style>
+        /* * =========================================
+         * 1. RESET & VARIABLES
+         * =========================================
+         */
+        :root {
+            --primary-color: #FF4B4B; /* 코랄/레드 포인트 */
+            --primary-light: #FFECEC;
+            --text-color: #222222;
+            --gray-text: #888888;
+            --bg-color: #FFFFFF;
+            --bg-secondary: #F7F8FA;
+            --border-color: #EAEAEA;
+            --radius-s: 12px;
+            --radius-m: 18px;
+            --radius-l: 24px;
+            --shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+            --header-height: 60px;
+            --nav-height: 70px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            color: var(--text-color);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+        }
+
+        /* 모바일 컨테이너 시뮬레이션 */
+        #app-container {
+            width: 100%;
+            max-width: 420px; /* 아이폰 Pro Max 정도 폭 */
+            height: 100%;
+            background-color: var(--bg-color);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 0 30px rgba(0,0,0,0.1);
+        }
+
+        /* 스크롤바 숨김 */
+        ::-webkit-scrollbar {
+            display: none;
+        }
+
+        a, button {
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-family: inherit;
+        }
+
+        input, select, textarea {
+            font-family: inherit;
+            outline: none;
+        }
+
+        /* * =========================================
+         * 2. COMMON UI COMPONENTS
+         * =========================================
+         */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            background: var(--bg-color);
+            padding-bottom: var(--nav-height); /* 하단 네비 공간 확보 */
+            display: none;
+            flex-direction: column;
+            z-index: 10;
+        }
+
+        .screen.active {
+            display: flex;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .screen.full-screen {
+            padding-bottom: 0;
+            z-index: 50;
+        }
+        
+        /* 채팅방 등 하단 네비 없는 화면용 */
+        .screen.no-nav {
+            padding-bottom: 0;
+            z-index: 45; 
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .header {
+            height: var(--header-height);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            background: #fff;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            border-bottom: 1px solid transparent;
+        }
+        .header.bordered {
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .header.transparent {
+            background: transparent;
+            position: absolute;
+            width: 100%;
+        }
+
+        .header-title {
+            flex: 1;
+            text-align: center;
+            font-weight: 700;
+            font-size: 18px;
+        }
+
+        .btn-back {
+            font-size: 24px;
+            padding: 10px;
+            margin-left: -10px;
+        }
+
+        .section {
+            padding: 24px 20px;
+            border-bottom: 10px solid var(--bg-secondary);
+        }
+        
+        .section-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+
+        .card {
+            background: #fff;
+            border-radius: var(--radius-m);
+            overflow: hidden;
+            transition: transform 0.1s;
+        }
+        
+        .card:active {
+            transform: scale(0.98);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            background: var(--bg-secondary);
+            color: var(--gray-text);
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: var(--radius-m);
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.2s;
+        }
+        
+        .btn-primary:active {
+            opacity: 0.8;
+        }
+
+        /* * =========================================
+         * 3. HOME SCREEN
+         * =========================================
+         */
+        #home-screen .logo-area {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 50px;
+            margin-top: 10px;
+        }
+        
+        .logo-text {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--primary-color);
+            letter-spacing: -0.5px;
+        }
+
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            padding: 10px 20px 20px;
+        }
+
+        .location-select {
+            background: var(--bg-secondary);
+            border: none;
+            border-radius: var(--radius-m);
+            padding: 0 12px;
+            font-weight: 600;
+            font-size: 14px;
+            color: var(--text-color);
+            height: 48px;
+        }
+
+        .search-input-wrap {
+            flex: 1;
+            position: relative;
+            display: flex;
+        }
+
+        .search-input {
+            width: 100%;
+            background: var(--bg-secondary);
+            border: none;
+            border-radius: var(--radius-m);
+            padding: 0 16px;
+            height: 48px;
+            font-size: 14px;
+        }
+
+        .search-btn {
+            background: var(--primary-color);
+            color: white;
+            width: 48px;
+            height: 48px;
+            border-radius: var(--radius-m);
+            margin-left: 8px;
+            flex-shrink: 0;
+            font-weight: bold;
+        }
+
+        /* Category Grid */
+        .category-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px 10px;
+            padding: 20px;
+        }
+
+        .cat-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cat-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 20px;
+            background-color: var(--bg-secondary); /* 플레이스홀더 컬러 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+        }
+
+        .cat-name {
+            font-size: 12px;
+            color: #444;
+            font-weight: 500;
+            text-align: center;
+        }
+
+        /* Promotion Section */
+        .promo-scroll {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding: 0 20px;
+            padding-bottom: 10px;
+        }
+
+        .promo-card {
+            min-width: 260px;
+            height: 140px;
+            background: #333;
+            border-radius: var(--radius-m);
+            position: relative;
+            color: white;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .promo-tag {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            background: var(--primary-color);
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+
+        /* Feed Section (Home) */
+        .home-feed-scroll {
+            display: flex;
+            gap: 12px;
+            overflow-x: auto;
+            padding: 0 20px;
+        }
+
+        .feed-card-s {
+            min-width: 120px;
+            height: 200px;
+            background: #eee;
+            border-radius: var(--radius-m);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .feed-thumb {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .play-icon-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* * =========================================
+         * 4. TRAVEL, DM, PROFILE STYLES (NEW)
+         * =========================================
+         */
+        
+        /* Travel Screen */
+        .travel-card-lg {
+            width: 100%;
+            height: 280px;
+            border-radius: var(--radius-l);
+            background: #eee;
+            margin-bottom: 24px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: flex-end;
+        }
+        .travel-content {
+            width: 100%;
+            padding: 24px;
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+            color: white;
+        }
+        .travel-subtitle { font-size: 13px; opacity: 0.9; margin-bottom: 4px; font-weight: 500; }
+        .travel-title { font-size: 22px; font-weight: 800; line-height: 1.3; }
+
+        /* DM Screen */
+        .dm-list { padding: 0 20px; }
+        .dm-item {
+            display: flex;
+            align-items: center;
+            padding: 16px 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .dm-item:active { opacity: 0.6; }
+        .dm-avatar {
+            width: 50px; height: 50px;
+            border-radius: 50%;
+            background: #ddd;
+            margin-right: 14px;
+            position: relative;
+        }
+        .dm-avatar.online::after {
+            content:''; position:absolute; bottom:0; right:0;
+            width:12px; height:12px; background:#4CAF50; border:2px solid #fff; border-radius:50%;
+        }
+        .dm-info { flex: 1; overflow: hidden; }
+        .dm-user { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+        .dm-msg { font-size: 13px; color: var(--gray-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dm-meta { text-align: right; font-size: 11px; color: var(--gray-text); min-width: 50px; }
+        
+        /* Chat Room */
+        .chat-area {
+            flex: 1;
+            padding: 20px;
+            background: #f0f2f5;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+        }
+        .msg-row { display: flex; gap: 10px; align-items: flex-end; }
+        .msg-row.mine { justify-content: flex-end; }
+        .msg-bubble {
+            max-width: 70%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            font-size: 14px;
+            line-height: 1.4;
+            position: relative;
+        }
+        .msg-row.other .msg-bubble {
+            background: #fff;
+            border-bottom-left-radius: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        }
+        .msg-row.mine .msg-bubble {
+            background: var(--primary-color);
+            color: white;
+            border-bottom-right-radius: 4px;
+        }
+        .chat-input-bar {
+            padding: 10px 16px;
+            background: #fff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Profile Screen */
+        .profile-header-area { padding: 24px 20px 10px; background: #fff; }
+        .profile-top { display: flex; align-items: center; margin-bottom: 20px; }
+        .profile-avatar { width: 80px; height: 80px; border-radius: 50%; background: #ddd; margin-right: 20px; }
+        .profile-stats { flex: 1; display: flex; justify-content: space-around; }
+        .stat-item { text-align: center; }
+        .stat-num { display: block; font-weight: 700; font-size: 18px; }
+        .stat-label { font-size: 12px; color: var(--gray-text); }
+        
+        .profile-bio { margin-bottom: 16px; }
+        .bio-name { font-weight: 700; margin-bottom: 4px; }
+        .bio-text { font-size: 14px; color: #444; line-height: 1.4; }
+        
+        .profile-actions { display: flex; gap: 8px; margin-bottom: 10px; }
+        .btn-edit { flex: 1; padding: 8px; border: 1px solid #ddd; border-radius: 8px; font-size: 13px; font-weight: 600; text-align: center; }
+        
+        .profile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+        .grid-item { aspect-ratio: 1/1; background: #eee; position: relative; }
+
+        /* * =========================================
+         * 5. RANKING & DETAIL & SHORTS (Existing)
+         * =========================================
+         */
+        .rank-list { padding: 0 20px; display: flex; flex-direction: column; gap: 16px; margin-top: 10px; }
+        .store-item { display: flex; gap: 16px; align-items: center; padding-bottom: 16px; border-bottom: 1px solid var(--bg-secondary); }
+        .rank-badge { width: 24px; text-align: center; font-size: 16px; font-weight: 800; color: var(--text-color); }
+        .rank-badge.top-3 { color: var(--primary-color); }
+        .store-thumb { width: 80px; height: 80px; border-radius: var(--radius-s); background-color: #eee; object-fit: cover; }
+        .store-info { flex: 1; }
+        .store-name { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+        .store-meta { font-size: 13px; color: var(--gray-text); margin-bottom: 4px; }
+        .store-rating { display: flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; }
+        .star-icon { color: #FFC107; }
+
+        /* Detail */
+        #detail-screen { background-color: #fff; padding-bottom: 90px; }
+        .hero-image { width: 100%; height: 240px; background-color: #ddd; position: relative; }
+        .detail-content-wrap { margin-top: -24px; background: #fff; border-radius: 24px 24px 0 0; position: relative; padding: 24px 20px; min-height: 500px; }
+        .detail-header { margin-bottom: 20px; }
+        .detail-title { font-size: 24px; font-weight: 800; margin-bottom: 8px; }
+        .detail-stats { display: flex; gap: 12px; font-size: 14px; color: var(--gray-text); }
+        .info-box { background: var(--bg-secondary); border-radius: var(--radius-m); padding: 16px; margin-bottom: 20px; }
+        .info-row { display: flex; align-items: center; margin-bottom: 8px; font-size: 14px; }
+        .info-row:last-child { margin-bottom: 0; }
+        .info-label { width: 70px; color: var(--gray-text); }
+        .info-val { flex: 1; font-weight: 500; }
+        .call-btn { width: 32px; height: 32px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05); color: var(--primary-color); }
+        .cta-btn-wrap { position: fixed; bottom: 90px; left: 0; width: 100%; padding: 0 20px; z-index: 30; display: flex; justify-content: center; pointer-events: none; }
+        .cta-btn-inner { width: 100%; max-width: 380px; pointer-events: auto; }
+        .queue-btn { width: 100%; height: 56px; background: var(--primary-color); color: #fff; border-radius: var(--radius-l); font-size: 18px; font-weight: 700; box-shadow: 0 4px 15px rgba(255, 75, 75, 0.3); }
+
+        .tab-menu { display: flex; border-bottom: 1px solid var(--border-color); margin-bottom: 20px; }
+        .tab-item { flex: 1; text-align: center; padding: 14px 0; font-size: 15px; color: var(--gray-text); position: relative; }
+        .tab-item.active { color: var(--text-color); font-weight: 700; }
+        .tab-item.active::after { content: ''; position: absolute; bottom: -1px; left: 25%; width: 50%; height: 3px; background: var(--text-color); border-radius: 3px; }
+        .tab-content { display: none; padding-bottom: 80px; }
+        .tab-content.active { display: block; }
+        .menu-item { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f5f5f5; }
+        .review-item { margin-bottom: 20px; }
+        .review-header { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 14px; }
+        .review-text { font-size: 14px; line-height: 1.5; color: #444; }
+        .feed-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .feed-grid-item { aspect-ratio: 9/16; background: #eee; border-radius: var(--radius-s); position: relative; }
+
+        /* Shorts */
+        #shorts-viewer { background: #000; color: #fff; }
+        .shorts-container { width: 100%; height: 100%; position: relative; display: flex; align-items: center; justify-content: center; }
+        .video-placeholder { width: 100%; height: 100%; background: linear-gradient(45deg, #333, #555); display: flex; align-items: center; justify-content: center; font-size: 20px; position: absolute; top: 0; left: 0; }
+        .shorts-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, transparent 20%, transparent 70%, rgba(0,0,0,0.8) 100%); display: flex; flex-direction: column; justify-content: space-between; padding: 20px; }
+        .shorts-header { display: flex; align-items: center; padding-top: 20px; }
+        .shorts-right-actions { position: absolute; right: 16px; bottom: 100px; display: flex; flex-direction: column; gap: 20px; align-items: center; }
+        .action-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
+        .action-icon { width: 44px; height: 44px; background: rgba(255,255,255,0.2); backdrop-filter: blur(4px); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+        .shorts-info { margin-bottom: 20px; width: 80%; }
+        .shorts-store-btn { background: rgba(255, 75, 75, 0.9); padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+        .shorts-desc { font-size: 14px; line-height: 1.4; }
+        .shorts-nav-btn { position: absolute; top: 50%; background: rgba(255,255,255,0.1); color: #fff; width: 40px; height: 40px; border-radius: 50%; z-index: 20; display: flex; align-items: center; justify-content: center; }
+        .prev-short { left: 10px; }
+        .next-short { right: 10px; }
+
+        /* * =========================================
+         * 7. BOTTOM NAV & MODALS
+         * =========================================
+         */
+        .bottom-nav {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: var(--nav-height);
+            background: #fff;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            z-index: 40;
+            padding-bottom: 10px; /* 아이폰 홈바 대응 */
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            color: #aaa;
+            font-size: 11px;
+            font-weight: 500;
+            width: 60px;
+        }
+        .nav-icon {
+            font-size: 24px;
+            margin-bottom: 2px;
+        }
+        .nav-item.active { color: var(--text-color); }
+        .nav-item.active .nav-icon { color: var(--text-color); }
+        
+        .nav-item.plus-btn { margin-top: -10px; }
+        .plus-icon-circle {
+            width: 44px; height: 32px;
+            border: 2px solid var(--text-color); border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; font-weight: bold; color: var(--text-color);
+        }
+
+        .nav-item.detail-action { color: var(--text-color); font-weight: 600; }
+        .nav-item.detail-action .nav-icon { color: var(--primary-color); }
+
+        /* Modals */
+        .modal-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 100;
+            display: none; justify-content: center; align-items: flex-end;
+        }
+        .modal-overlay.active { display: flex; animation: fadeIn 0.2s; }
+        .modal-overlay.center { align-items: center; }
+
+        .modal-box { width: 100%; background: #fff; border-radius: 24px 24px 0 0; padding: 24px; animation: slideUp 0.3s; }
+        .modal-box.center-box { width: 90%; border-radius: 24px; margin-bottom: 0; animation: scaleIn 0.2s; }
+
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        @keyframes scaleIn { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; }
+        .form-group { margin-bottom: 16px; }
+        .form-label { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+        .form-input, .form-select, .form-textarea { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 12px; font-size: 14px; background: #f9f9f9; }
+        .form-textarea { resize: none; height: 80px; }
+        .btn-block { width: 100%; padding: 16px; font-size: 16px; }
+
+        #toast {
+            position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%);
+            background: rgba(34, 34, 34, 0.9); color: #fff; padding: 12px 24px;
+            border-radius: 30px; font-size: 14px; z-index: 200;
+            opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap;
+        }
+        #toast.show { opacity: 1; }
+
+    </style>
+</head>
+<body>
+
+    <div id="app-container">
+        <!-- 1. HOME SCREEN -->
+        <div id="home-screen" class="screen active">
+            <div class="logo-area">
+                <div class="logo-text">Selectizen</div>
+            </div>
+
+            <div class="search-bar">
+                <select class="location-select">
+                    <option>서울</option>
+                    <option>경기</option>
+                    <option>부산</option>
+                    <option>제주</option>
+                </select>
+                <div class="search-input-wrap">
+                    <input type="text" class="search-input" placeholder="어디로 갈까?">
+                    <button class="search-btn">🔍</button>
+                </div>
+            </div>
+
+            <div class="category-grid" id="category-grid"></div>
+
+            <div class="section">
+                <div class="section-title">오늘만 이 가격! 🔥</div>
+                <div class="promo-scroll">
+                    <div class="promo-card" style="background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url('https://placehold.co/300x150/FF6B6B/FFFFFF?text=Steak');">
+                        <div class="promo-tag">50% OFF</div>
+                        <div style="font-weight:700; font-size:18px;">아웃백스테이크</div>
+                        <div style="font-size:13px; opacity:0.9;">오늘만 티본 50% 할인</div>
+                    </div>
+                    <div class="promo-card" style="background-image: linear-gradient(rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url('https://placehold.co/300x150/4ECDC4/FFFFFF?text=Hotel');">
+                        <div class="promo-tag">특가</div>
+                        <div style="font-weight:700; font-size:18px;">시그니엘 서울</div>
+                        <div style="font-size:13px; opacity:0.9;">주말 룸 업그레이드</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section" style="border-bottom:none;">
+                <div class="section-title">Selectizen 피드 🎬</div>
+                <div class="home-feed-scroll" id="home-feed-list"></div>
+            </div>
+        </div>
+
+        <!-- NEW: TRAVEL SCREEN -->
+        <div id="travel-screen" class="screen">
+            <div class="header">
+                <div class="header-title" style="text-align:left;">여행지 발견 ✈️</div>
+            </div>
+            <div class="section" style="border-bottom:none;">
+                <div id="travel-content-area">
+                    <!-- JS Generated -->
+                </div>
+            </div>
+        </div>
+
+        <!-- NEW: DM LIST SCREEN -->
+        <div id="dm-screen" class="screen">
+            <div class="header bordered">
+                <div class="header-title">메시지</div>
+                <div style="font-size:20px;">✏️</div>
+            </div>
+            <div class="dm-list" id="dm-list-area">
+                <!-- JS Generated -->
+            </div>
+        </div>
+
+        <!-- NEW: CHAT ROOM SCREEN (No Nav) -->
+        <div id="chat-room-screen" class="screen no-nav">
+            <div class="header bordered">
+                <button class="btn-back" onclick="goBack()">←</button>
+                <div class="header-title" id="chat-room-title">채팅방</div>
+                <div style="width:30px;"></div>
+            </div>
+            <div class="chat-area" id="chat-msg-area">
+                <!-- Messages -->
+            </div>
+            <div class="chat-input-bar">
+                <input type="text" class="search-input" id="chat-input" placeholder="메시지 입력..." onkeypress="if(event.key==='Enter') sendChat()">
+                <button class="search-btn" style="width:40px; height:40px; border-radius:12px;" onclick="sendChat()">↑</button>
+            </div>
+        </div>
+
+        <!-- NEW: PROFILE SCREEN -->
+        <div id="profile-screen" class="screen">
+            <div class="header">
+                <div class="header-title" style="text-align:left;">selectizen_user</div>
+                <div style="font-size:20px;">☰</div>
+            </div>
+            
+            <div class="profile-header-area">
+                <div class="profile-top">
+                    <div class="profile-avatar" style="background:url('https://placehold.co/80x80/FFECEC/FF4B4B?text=ME') center/cover;"></div>
+                    <div class="profile-stats">
+                        <div class="stat-item">
+                            <span class="stat-num">12</span>
+                            <span class="stat-label">게시물</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-num">1.2k</span>
+                            <span class="stat-label">팔로워</span>
+                        </div>
+                        <div class="stat-item">
+                            <span class="stat-num">340</span>
+                            <span class="stat-label">팔로잉</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="profile-bio">
+                    <div class="bio-name">김셀렉</div>
+                    <div class="bio-text">서울 맛집 탐방러 🍷<br>호캉스 & 여행 기록</div>
+                </div>
+                <div class="profile-actions">
+                    <div class="btn-edit">프로필 편집</div>
+                    <div class="btn-edit">보관함</div>
+                </div>
+            </div>
+
+            <div class="tab-menu" style="margin-bottom:0;">
+                <div class="tab-item active">내 피드</div>
+                <div class="tab-item">태그됨</div>
+            </div>
+            
+            <div class="profile-grid" id="profile-grid-area">
+                <!-- JS Generated -->
+            </div>
+        </div>
+
+        <!-- 2. CATEGORY LIST SCREEN -->
+        <div id="category-screen" class="screen">
+            <div class="header">
+                <button class="btn-back" onclick="goBack()">←</button>
+                <div class="header-title" id="cat-title">맛집</div>
+                <div style="width: 30px;"></div> 
+            </div>
+            <div class="rank-list" id="rank-list"></div>
+        </div>
+
+        <!-- 3. STORE DETAIL SCREEN -->
+        <div id="detail-screen" class="screen">
+            <div class="header transparent">
+                <button class="btn-back" onclick="goBack()" style="color: #fff; text-shadow: 0 0 4px rgba(0,0,0,0.5);">←</button>
+            </div>
+            
+            <div class="hero-image" id="detail-hero"></div>
+            
+            <div class="detail-content-wrap">
+                <div class="detail-header">
+                    <h2 class="detail-title" id="detail-name">매장명</h2>
+                    <div class="detail-stats">
+                        <span>⭐ <span id="detail-rating">4.8</span></span>
+                        <span>리뷰 <span id="detail-review-cnt">120</span></span>
+                        <span>피드 <span id="detail-feed-cnt">15</span></span>
+                    </div>
+                </div>
+
+                <div class="info-box">
+                    <div class="info-row">
+                        <span class="info-label">가격대</span>
+                        <span class="info-val" id="detail-price">1인 20,000원</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">주소</span>
+                        <span class="info-val" id="detail-address">서울 강남구 역삼동</span>
+                        <button class="call-btn" onclick="alert('전화 연결 시뮬레이션: 02-1234-5678')">📞</button>
+                    </div>
+                </div>
+
+                <div class="tab-menu">
+                    <div class="tab-item" onclick="switchTab('menu')">메뉴</div>
+                    <div class="tab-item active" onclick="switchTab('review')">리뷰</div>
+                    <div class="tab-item" onclick="switchTab('feed')">피드</div>
+                </div>
+
+                <div id="tab-menu" class="tab-content">
+                    <div id="menu-list"></div>
+                </div>
+                <div id="tab-review" class="tab-content active">
+                    <div id="review-list"></div>
+                </div>
+                <div id="tab-feed" class="tab-content">
+                    <div class="feed-grid" id="detail-feed-grid"></div>
+                </div>
+            </div>
+
+            <div class="cta-btn-wrap" id="detail-cta">
+                <div class="cta-btn-inner">
+                    <button class="queue-btn btn-primary" onclick="openQueueModal()">Selectizen에서 줄서기</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 4. SHORTS VIEWER SCREEN -->
+        <div id="shorts-viewer" class="screen full-screen">
+            <div class="shorts-container">
+                <div id="video-display-area" class="video-placeholder"></div>
+                
+                <div class="shorts-overlay">
+                    <div class="shorts-header">
+                        <button class="btn-back" style="color:white;" onclick="closeShorts()">✕</button>
+                    </div>
+
+                    <div class="shorts-right-actions">
+                        <div class="action-btn" onclick="toggleLike(this)">
+                            <div class="action-icon">🤍</div>
+                            <span>좋아요</span>
+                        </div>
+                        <div class="action-btn">
+                            <div class="action-icon">💬</div>
+                            <span id="shorts-comment-cnt">12</span>
+                        </div>
+                        <div class="action-btn" onclick="goToStoreFromShorts()">
+                            <div class="action-icon" style="background:var(--primary-color);">📍</div>
+                            <span>매장</span>
+                        </div>
+                    </div>
+
+                    <div class="shorts-info">
+                        <div class="shorts-store-btn" onclick="goToStoreFromShorts()">
+                            <span>📍</span> <span id="shorts-store-name">매장명</span>
+                        </div>
+                        <div class="shorts-desc" id="shorts-desc"></div>
+                    </div>
+                </div>
+
+                <button class="shorts-nav-btn prev-short" onclick="navShort(-1)">▲</button>
+                <button class="shorts-nav-btn next-short" onclick="navShort(1)">▼</button>
+            </div>
+        </div>
+
+        <!-- MAIN BOTTOM NAVIGATION (홈 화면용) -->
+        <div id="main-nav" class="bottom-nav">
+            <div class="nav-item active" id="nav-home" onclick="goHome()">
+                <div class="nav-icon">🏠</div>
+                <span>홈</span>
+            </div>
+            <div class="nav-item" id="nav-travel" onclick="goTravel()">
+                <div class="nav-icon">🗺️</div>
+                <span>여행지</span>
+            </div>
+            <div class="nav-item plus-btn" onclick="openActionModal('feed')">
+                <div class="plus-icon-circle">＋</div>
+            </div>
+            <div class="nav-item" id="nav-dm" onclick="goDM()">
+                <div class="nav-icon">💬</div>
+                <span>DM</span>
+            </div>
+            <div class="nav-item" id="nav-profile" onclick="goProfile()">
+                <div class="nav-icon">👤</div>
+                <span>프로필</span>
+            </div>
+        </div>
+
+        <!-- DETAIL BOTTOM NAVIGATION (상세 화면용) -->
+        <div id="detail-nav" class="bottom-nav" style="display: none;">
+            <div class="nav-item detail-action" onclick="openActionModal('checkin')">
+                <div class="nav-icon">📍</div>
+                <span>체크인</span>
+            </div>
+            <div class="nav-item detail-action" onclick="openActionModal('feed')">
+                <div class="nav-icon">🎬</div>
+                <span>피드작성</span>
+            </div>
+            <div class="nav-item detail-action" onclick="openActionModal('review')">
+                <div class="nav-icon">✍️</div>
+                <span>리뷰작성</span>
+            </div>
+        </div>
+
+        <!-- MODALS -->
+        <div id="modal-queue" class="modal-overlay center">
+            <div class="modal-box center-box">
+                <div class="modal-title">줄서기 인원 선택</div>
+                <div class="form-group">
+                    <label class="form-label">총 인원</label>
+                    <select class="form-select" id="queue-count">
+                        <option value="1">1명</option>
+                        <option value="2" selected>2명</option>
+                        <option value="3">3명</option>
+                        <option value="4">4명</option>
+                        <option value="5">5명 이상</option>
+                    </select>
+                </div>
+                <button class="btn-primary btn-block" onclick="confirmQueue()">줄서기 확정</button>
+                <button class="btn-block" style="margin-top:10px; color:#888;" onclick="closeModal('modal-queue')">취소</button>
+            </div>
+        </div>
+
+        <div id="modal-write" class="modal-overlay">
+            <div class="modal-box">
+                <div class="modal-title" id="write-title">작성하기</div>
+                
+                <div class="form-group">
+                    <label class="form-label">매장 선택</label>
+                    <select class="form-select" id="write-store-select"></select>
+                </div>
+
+                <div id="feed-inputs" style="display:none;">
+                    <div class="form-group">
+                        <label class="form-label">영상 업로드 (더미)</label>
+                        <input type="file" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">설명</label>
+                        <textarea class="form-textarea" id="feed-desc" placeholder="#태그를 입력해보세요"></textarea>
+                    </div>
+                </div>
+
+                <div id="review-inputs" style="display:none;">
+                    <div class="form-group">
+                        <label class="form-label">별점</label>
+                        <select class="form-select" id="review-rating">
+                            <option value="5">⭐⭐⭐⭐⭐ 최고예요</option>
+                            <option value="4">⭐⭐⭐⭐ 좋아요</option>
+                            <option value="3">⭐⭐⭐ 보통이에요</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">리뷰 내용</label>
+                        <textarea class="form-textarea" id="review-text" placeholder="솔직한 리뷰를 남겨주세요"></textarea>
+                    </div>
+                </div>
+
+                <button class="btn-primary btn-block" onclick="submitWrite()">등록하기</button>
+                <button class="btn-block" style="margin-top:10px; color:#888;" onclick="closeModal('modal-write')">닫기</button>
+            </div>
+        </div>
+
+        <div id="toast">요청이 완료되었습니다.</div>
+    </div>
+
+    <script>
+        /* * =========================================
+         * DATA STRUCTURE (DUMMY)
+         * =========================================
+         */
+        const categories = [
+            { id: 'food', name: '맛집', color: '#FFD1D1' },
+            { id: 'hotel', name: '호텔', color: '#D1E8FF' },
+            { id: 'tour', name: '관광', color: '#D1FFD6' },
+            { id: 'beauty', name: '뷰티', color: '#FFF5D1' },
+            { id: 'shop', name: '쇼핑', color: '#E8D1FF' },
+            { id: 'hospital', name: '병원', color: '#FFD1E8' },
+            { id: 'activity', name: '체험·오락', color: '#D1FFF5' },
+            { id: 'bar', name: '바·유흥', color: '#E0E0E0' },
+            { id: 'parking', name: '주차장', color: '#F0F0F0' },
+            { id: 'elec', name: '가전·전자', color: '#F0F0F0' },
+            { id: 'pet', name: '반려동물', color: '#FFECD1' },
+            { id: 'mart', name: '편의·마트', color: '#F0F0F0' },
+        ];
+
+        function createStore(id, cat, name, rate, review, price, addr) {
+            return {
+                id, category: cat, name, rating: rate, reviewCount: review, 
+                avgPrice: price, address: addr, phone: '02-1234-5678',
+                rankScore: (rate * 100) + review, 
+                menus: [
+                    { name: '대표 메뉴 A', price: '18,000원' },
+                    { name: '인기 메뉴 B', price: '22,000원' },
+                    { name: '시그니처 C', price: '25,000원' }
+                ],
+                reviews: [
+                    { user: '맛잘알', rate: 5, text: '진짜 너무 맛있어요! 강추합니다.', date: '2023.10.12' },
+                    { user: '여행가', rate: 4, text: '분위기가 좋네요. 가격은 좀 있어요.', date: '2023.10.10' }
+                ],
+                feeds: [] 
+            };
+        }
+
+        const stores = [
+            createStore(1, 'food', '스시 오마카세 젠', 4.9, 1240, '1인 80,000원', '서울 강남구 청담동'),
+            createStore(2, 'food', '다운타우너 버거', 4.7, 3400, '1인 15,000원', '서울 용산구 한남동'),
+            createStore(3, 'food', '금돼지식당', 4.8, 5200, '1인 20,000원', '서울 중구 신당동'),
+            createStore(4, 'hotel', '시그니엘 서울', 4.9, 890, '1박 600,000원', '서울 송파구 신천동'),
+            createStore(5, 'hotel', '신라호텔', 4.8, 1500, '1박 500,000원', '서울 중구 장충동'),
+            createStore(6, 'beauty', '차홍아르더', 4.8, 600, '컷 88,000원', '서울 강남구 도산대로'),
+            createStore(7, 'tour', '경복궁 야간개장', 4.9, 8000, '입장료 3,000원', '서울 종로구'),
+            createStore(8, 'activity', '롯데월드', 4.6, 12000, '자유이용권 6만원', '서울 송파구 잠실동'),
+        ];
+
+        const globalFeeds = [
+            { id: 101, storeId: 1, thumbColor: '#333', desc: '입에서 녹는 스시...🍣 #오마카세', like: 120 },
+            { id: 102, storeId: 2, thumbColor: '#444', desc: '버거 폼 미쳤다 🍔 #다운타우너', like: 85 },
+            { id: 103, storeId: 3, thumbColor: '#555', desc: '삼겹살은 여기가 진리 🔥 #금돼지', like: 240 },
+            { id: 104, storeId: 4, thumbColor: '#222', desc: '뷰가 다했다...🌃 #호캉스', like: 500 },
+        ];
+
+        globalFeeds.forEach(feed => {
+            const store = stores.find(s => s.id === feed.storeId);
+            if(store) store.feeds.push(feed);
+        });
+
+        // New Data: Travel Themes
+        const travelThemes = [
+            { title: "이번 주말,\n제주 바다로 떠나요", sub: "힐링 여행", img: "#4ECDC4" },
+            { title: "부산의 숨은\n로컬 맛집 리스트", sub: "식도락", img: "#FF6B6B" },
+            { title: "도심 속에서 즐기는\n프라이빗 호캉스", sub: "휴식", img: "#1A535C" },
+            { title: "강릉 커피 거리\n완전 정복하기", sub: "카페 투어", img: "#F7FFF7" }
+        ];
+
+        // New Data: DM List
+        const dmList = [
+            { id: 1, name: "강남맛집_공식", msg: "문의하신 예약 건 확인되었습니다.", time: "방금", online: true },
+            { id: 2, name: "여행매니아", msg: "저기 진짜 맛있나요? 추천 좀...", time: "10분 전", online: false },
+            { id: 3, name: "호텔리어K", msg: "특가 프로모션 코드 보내드립니다.", time: "어제", online: true },
+        ];
+
+        /* * =========================================
+         * STATE & UTIL
+         * =========================================
+         */
+        let currentScreen = 'home-screen';
+        let currentStoreId = null;
+        let currentFeedIndex = 0;
+        let activeFeedsList = []; 
+        let currentActionType = '';
+        let currentChatUser = '';
+        
+        const historyStack = [];
+        const getEl = (id) => document.getElementById(id);
+        
+        function showToast(msg) {
+            const t = getEl('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2000);
+        }
+
+        /* * =========================================
+         * RENDER FUNCTIONS
+         * =========================================
+         */
+        function init() {
+            renderCategories();
+            renderHomeFeeds();
+            renderTravel();
+            renderDMList();
+            renderProfile();
+        }
+
+        function renderCategories() {
+            const grid = getEl('category-grid');
+            grid.innerHTML = '';
+            categories.forEach(cat => {
+                const div = document.createElement('div');
+                div.className = 'cat-item';
+                div.onclick = () => goCategory(cat.id, cat.name);
+                div.innerHTML = `
+                    <div class="cat-icon" style="background-color:${cat.color}"></div>
+                    <span class="cat-name">${cat.name}</span>
+                `;
+                grid.appendChild(div);
+            });
+        }
+
+        function renderHomeFeeds() {
+            const list = getEl('home-feed-list');
+            list.innerHTML = '';
+            globalFeeds.forEach((feed, idx) => {
+                const div = document.createElement('div');
+                div.className = 'feed-card-s';
+                div.onclick = () => openShorts(globalFeeds, idx);
+                div.innerHTML = `
+                    <div class="feed-thumb" style="background: linear-gradient(135deg, ${feed.thumbColor}, #000);"></div>
+                    <div class="play-icon-overlay">▶</div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function renderTravel() {
+            const area = getEl('travel-content-area');
+            area.innerHTML = '';
+            travelThemes.forEach(t => {
+                const card = document.createElement('div');
+                card.className = 'travel-card-lg';
+                card.style.backgroundImage = `linear-gradient(to top, rgba(0,0,0,0.6), transparent), url('https://placehold.co/400x300/${t.img.replace('#','')}/FFFFFF?text=Selectizen')`;
+                card.style.backgroundSize = 'cover';
+                card.innerHTML = `
+                    <div class="travel-content">
+                        <div class="travel-subtitle">${t.sub}</div>
+                        <div class="travel-title">${t.title.replace(/\n/g, '<br>')}</div>
+                    </div>
+                `;
+                area.appendChild(card);
+            });
+        }
+
+        function renderDMList() {
+            const area = getEl('dm-list-area');
+            area.innerHTML = '';
+            dmList.forEach(dm => {
+                const item = document.createElement('div');
+                item.className = 'dm-item';
+                item.onclick = () => goChatRoom(dm.name);
+                item.innerHTML = `
+                    <div class="dm-avatar ${dm.online?'online':''}"></div>
+                    <div class="dm-info">
+                        <div class="dm-user">${dm.name}</div>
+                        <div class="dm-msg">${dm.msg}</div>
+                    </div>
+                    <div class="dm-meta">${dm.time}</div>
+                `;
+                area.appendChild(item);
+            });
+        }
+        
+        function renderProfile() {
+            const grid = getEl('profile-grid-area');
+            grid.innerHTML = '';
+            // Generate dummy grid items
+            for(let i=0; i<12; i++) {
+                const item = document.createElement('div');
+                item.className = 'grid-item';
+                // Random pastel colors
+                const color = Math.floor(Math.random()*16777215).toString(16);
+                item.style.backgroundColor = '#' + color;
+                grid.appendChild(item);
+            }
+        }
+
+        function renderStoreList(catId) {
+            const list = getEl('rank-list');
+            list.innerHTML = '';
+            const filtered = stores.filter(s => s.category === catId || catId === 'all')
+                                   .sort((a, b) => b.rankScore - a.rankScore);
+
+            filtered.forEach((store, idx) => {
+                const div = document.createElement('div');
+                div.className = 'store-item';
+                div.onclick = () => goDetail(store.id);
+                div.innerHTML = `
+                    <div class="rank-badge ${idx < 3 ? 'top-3' : ''}">${idx + 1}</div>
+                    <div class="store-thumb" style="background: ${getColorByCat(store.category)}"></div>
+                    <div class="store-info">
+                        <div class="store-name">${store.name}</div>
+                        <div class="store-rating">
+                            <span class="star-icon">★</span> ${store.rating} (${store.reviewCount})
+                        </div>
+                        <div class="store-meta">${store.avgPrice}</div>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        function getColorByCat(catId) {
+            const cat = categories.find(c => c.id === catId);
+            return cat ? cat.color : '#eee';
+        }
+
+        function renderDetail(storeId) {
+            const store = stores.find(s => s.id === storeId);
+            if (!store) return;
+            getEl('detail-name').textContent = store.name;
+            getEl('detail-rating').textContent = store.rating;
+            getEl('detail-review-cnt').textContent = store.reviewCount;
+            getEl('detail-feed-cnt').textContent = store.feeds.length;
+            getEl('detail-price').textContent = store.avgPrice;
+            getEl('detail-address').textContent = store.address;
+            getEl('detail-hero').style.backgroundColor = getColorByCat(store.category);
+
+            const menuHtml = store.menus.map(m => `
+                <div class="menu-item"><span>${m.name}</span><span style="font-weight:600;">${m.price}</span></div>
+            `).join('');
+            getEl('menu-list').innerHTML = menuHtml || '<div style="padding:20px;text-align:center;color:#999">메뉴 정보 없음</div>';
+
+            const reviewHtml = store.reviews.map(r => `
+                <div class="review-item">
+                    <div class="review-header"><span style="font-weight:600;">${r.user}</span><span style="color:#888;">${r.date}</span></div>
+                    <div style="color:#FFC107; font-size:12px; margin-bottom:4px;">${'★'.repeat(Math.round(r.rate))}</div>
+                    <div class="review-text">${r.text}</div>
+                </div>
+            `).join('');
+            getEl('review-list').innerHTML = reviewHtml || '<div style="padding:20px;text-align:center;color:#999">첫 리뷰를 작성해보세요!</div>';
+
+            const feedGrid = getEl('detail-feed-grid');
+            feedGrid.innerHTML = '';
+            store.feeds.forEach((feed, idx) => {
+                const div = document.createElement('div');
+                div.className = 'feed-grid-item';
+                div.style.background = `linear-gradient(45deg, ${feed.thumbColor}, #222)`;
+                div.onclick = () => openShorts(store.feeds, idx);
+                div.innerHTML = '<div class="play-icon-overlay" style="font-size:16px;">▶</div>';
+                feedGrid.appendChild(div);
+            });
+        }
+
+        /* * =========================================
+         * NAVIGATION
+         * =========================================
+         */
+        function switchScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            getEl(screenId).classList.add('active');
+            
+            const mainNav = getEl('main-nav');
+            const detailNav = getEl('detail-nav');
+            mainNav.style.display = 'none';
+            detailNav.style.display = 'none';
+
+            // Active Nav Item Logic
+            document.querySelectorAll('#main-nav .nav-item').forEach(i => i.classList.remove('active'));
+
+            if(screenId === 'home-screen') {
+                mainNav.style.display = 'flex';
+                getEl('nav-home').classList.add('active');
+            } else if(screenId === 'travel-screen') {
+                mainNav.style.display = 'flex';
+                getEl('nav-travel').classList.add('active');
+            } else if(screenId === 'dm-screen') {
+                mainNav.style.display = 'flex';
+                getEl('nav-dm').classList.add('active');
+            } else if(screenId === 'profile-screen') {
+                mainNav.style.display = 'flex';
+                getEl('nav-profile').classList.add('active');
+            } else if(screenId === 'detail-screen') {
+                detailNav.style.display = 'flex';
+            }
+            // else: category-screen, shorts-viewer, chat-room-screen => no nav
+
+            currentScreen = screenId;
+            window.scrollTo(0,0);
+        }
+
+        function goHome() {
+            historyStack.length = 0;
+            switchScreen('home-screen');
+        }
+
+        function goTravel() {
+            if(currentScreen !== 'travel-screen') {
+                historyStack.push(currentScreen);
+                switchScreen('travel-screen');
+            }
+        }
+
+        function goDM() {
+            if(currentScreen !== 'dm-screen') {
+                historyStack.push(currentScreen);
+                switchScreen('dm-screen');
+            }
+        }
+
+        function goProfile() {
+            if(currentScreen !== 'profile-screen') {
+                historyStack.push(currentScreen);
+                switchScreen('profile-screen');
+            }
+        }
+
+        function goCategory(catId, catName) {
+            historyStack.push(currentScreen);
+            getEl('cat-title').textContent = catName;
+            renderStoreList(catId);
+            switchScreen('category-screen');
+        }
+
+        function goDetail(storeId) {
+            historyStack.push(currentScreen);
+            currentStoreId = storeId;
+            renderDetail(storeId);
+            switchTab('review');
+            switchScreen('detail-screen');
+        }
+
+        function goChatRoom(userName) {
+            historyStack.push(currentScreen);
+            currentChatUser = userName;
+            getEl('chat-room-title').textContent = userName;
+            
+            // Dummy Chat Content
+            const area = getEl('chat-msg-area');
+            area.innerHTML = `
+                <div class="msg-row other">
+                    <div class="msg-bubble">안녕하세요! 문의하신 내용 답변 드립니다.</div>
+                </div>
+                <div class="msg-row mine">
+                    <div class="msg-bubble">네 감사합니다.</div>
+                </div>
+            `;
+            switchScreen('chat-room-screen');
+        }
+
+        function sendChat() {
+            const input = getEl('chat-input');
+            const text = input.value.trim();
+            if(!text) return;
+            
+            const area = getEl('chat-msg-area');
+            const div = document.createElement('div');
+            div.className = 'msg-row mine';
+            div.innerHTML = `<div class="msg-bubble">${text}</div>`;
+            area.appendChild(div);
+            input.value = '';
+            area.scrollTop = area.scrollHeight; // auto scroll
+        }
+
+        function goBack() {
+            if (historyStack.length === 0) return goHome();
+            const prev = historyStack.pop();
+            switchScreen(prev);
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+            event.target.closest('.tab-item')?.classList.add('active');
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            getEl(`tab-${tabName}`).classList.add('active');
+        }
+
+        /* * =========================================
+         * SHORTS VIEWER
+         * =========================================
+         */
+        function openShorts(feedList, startIndex) {
+            activeFeedsList = feedList;
+            currentFeedIndex = startIndex;
+            renderShortViewer();
+            getEl('shorts-viewer').classList.add('active');
+        }
+
+        function closeShorts() {
+            getEl('shorts-viewer').classList.remove('active');
+        }
+
+        function renderShortViewer() {
+            const feed = activeFeedsList[currentFeedIndex];
+            const store = stores.find(s => s.id === feed.storeId);
+            const videoArea = getEl('video-display-area');
+            videoArea.style.background = `linear-gradient(to bottom, ${feed.thumbColor}, #111)`;
+            videoArea.innerHTML = `<div style="color:white; opacity:0.5; font-size:100px;">🎬</div>`;
+
+            getEl('shorts-store-name').textContent = store.name;
+            getEl('shorts-desc').textContent = feed.desc;
+            getEl('shorts-comment-cnt').textContent = Math.floor(Math.random() * 50) + 5;
+        }
+
+        function navShort(dir) {
+            let nextIdx = currentFeedIndex + dir;
+            if(nextIdx < 0) nextIdx = 0;
+            if(nextIdx >= activeFeedsList.length) nextIdx = activeFeedsList.length - 1;
+            
+            if(nextIdx !== currentFeedIndex) {
+                currentFeedIndex = nextIdx;
+                const area = getEl('video-display-area');
+                area.style.opacity = 0;
+                setTimeout(() => {
+                    renderShortViewer();
+                    area.style.opacity = 1;
+                }, 200);
+            }
+        }
+
+        function goToStoreFromShorts() {
+            const feed = activeFeedsList[currentFeedIndex];
+            closeShorts();
+            if(currentScreen !== 'detail-screen' || currentStoreId !== feed.storeId) {
+                goDetail(feed.storeId);
+            }
+        }
+        
+        function toggleLike(el) {
+            const icon = el.querySelector('.action-icon');
+            if(icon.textContent === '🤍') {
+                icon.textContent = '❤️';
+                icon.style.color = '#FF4B4B';
+                showToast("좋아요!");
+            } else {
+                icon.textContent = '🤍';
+                icon.style.color = 'white';
+            }
+        }
+
+        /* * =========================================
+         * MODAL & FORM LOGIC
+         * =========================================
+         */
+        function openActionModal(type) {
+            currentActionType = type;
+            const modal = getEl('modal-write');
+            const title = getEl('write-title');
+            const storeSelect = getEl('write-store-select');
+            storeSelect.innerHTML = stores.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+            getEl('feed-inputs').style.display = 'none';
+            getEl('review-inputs').style.display = 'none';
+
+            if(type === 'checkin') {
+                title.textContent = '지금 여기 체크인';
+                if(currentScreen === 'detail-screen' && currentStoreId) storeSelect.value = currentStoreId;
+            } else if(type === 'feed') {
+                title.textContent = '숏폼 피드 올리기';
+                getEl('feed-inputs').style.display = 'block';
+                if(currentScreen === 'detail-screen' && currentStoreId) storeSelect.value = currentStoreId;
+            } else if(type === 'review') {
+                title.textContent = '생생 리뷰 작성';
+                getEl('review-inputs').style.display = 'block';
+                if(currentScreen === 'detail-screen' && currentStoreId) storeSelect.value = currentStoreId;
+            }
+            modal.classList.add('active');
+        }
+
+        function openQueueModal() {
+            getEl('modal-queue').classList.add('active');
+        }
+
+        function closeModal(modalId) {
+            getEl(modalId).classList.remove('active');
+        }
+
+        function confirmQueue() {
+            closeModal('modal-queue');
+            showToast("대기열 등록 완료! (대기번호: 7번)");
+        }
+
+        function submitWrite() {
+            const storeId = parseInt(getEl('write-store-select').value);
+            const store = stores.find(s => s.id === storeId);
+            closeModal('modal-write');
+
+            if(currentActionType === 'checkin') {
+                showToast(`'${store.name}' 체크인 완료! 📍`);
+            } else if(currentActionType === 'feed') {
+                const newFeed = { id: Date.now(), storeId: storeId, thumbColor: '#FF9999', desc: getEl('feed-desc').value || '새로운 피드', like: 0 };
+                store.feeds.unshift(newFeed);
+                globalFeeds.unshift(newFeed);
+                renderHomeFeeds();
+                if(currentStoreId === storeId) renderDetail(storeId);
+                showToast("피드가 등록되었습니다 🎬");
+            } else if(currentActionType === 'review') {
+                store.reviews.unshift({ user: '나', rate: parseInt(getEl('review-rating').value), text: getEl('review-text').value, date: '방금 전' });
+                store.reviewCount++;
+                if(currentStoreId === storeId) renderDetail(storeId);
+                showToast("리뷰가 등록되었습니다 ✍️");
+            }
+        }
+
+        window.addEventListener('load', init);
+
+    </script>
+</body>
+</html>
